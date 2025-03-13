@@ -1,0 +1,630 @@
+/**
+ * نظام إدارة الصيانة والتركيب
+ * ملف الأنماط المخصصة (CSS)
+    text-decoration: none;
+}
+
+a:hover {
+    color: #0257d5;
+}
+
+/* ===== مؤشر التحميل ===== */
+.loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(255, 255, 255, 0.9);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+}
+
+/* ===== تخطيط الصفحة ===== */
+.layout-container {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+}
+
+/* ===== الشريط الجانبي ===== */
+.sidebar {
+    width: var(--sidebar-width);
+    background-color: var(--dark);
+    color: var(--light);
+    transition: all 0.3s;
+    z-index: 1000;
+    box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+}
+
+.sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-logo {
+    margin: 0;
+    font-size: 1.2rem;
+    color: var(--light);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-content {
+    padding: 15px 0;
+}
+
+.sidebar-nav {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.sidebar-item {
+    margin-bottom: 5px;
+}
+
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    padding: 10px 15px;
+    color: rgba(255, 255, 255, 0.8);
+    transition: all 0.3s;
+}
+
+.sidebar-link i {
+    margin-left: 10px;
+    font-size: 1.1rem;
+}
+
+.sidebar-link:hover {
+    color: var(--light);
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-item.active .sidebar-link {
+    color: var(--light);
+    background-color: var(--primary);
+}
+
+/* الشريط الجانبي المصغر */
+body.sidebar-collapsed .sidebar {
+    width: var(--sidebar-collapsed-width);
+}
+
+body.sidebar-collapsed .sidebar-logo,
+body.sidebar-collapsed .sidebar-link span {
+    display: none;
+}
+
+body.sidebar-collapsed .sidebar-link {
+    justify-content: center;
+    padding: 15px 0;
+}
+
+body.sidebar-collapsed .sidebar-link i {
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+/* ===== المحتوى الرئيسي ===== */
+.main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: calc(100% - var(--sidebar-width));
+    margin-right: var(--sidebar-width);
+    transition: all 0.3s;
+}
+
+body.sidebar-collapsed .main-content {
+    width: calc(100% - var(--sidebar-collapsed-width));
+    margin-right: var(--sidebar-collapsed-width);
+}
+
+/* ===== شريط التنقل العلوي ===== */
+.navbar {
+    height: var(--topbar-height);
+    box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+    padding: 0 1rem;
+}
+
+.navbar .btn-icon {
+    padding: 0.25rem 0.5rem;
+    border: none;
+    background: transparent;
+}
+
+.notification-badge {
+    position: absolute;
+    top: 5px;
+    right: 3px;
+    font-size: 0.6rem;
+}
+
+.notifications-dropdown {
+    width: 300px;
+    max-height: 350px;
+    overflow-y: auto;
+}
+
+.notifications-list {
+    max-height: 250px;
+    overflow-y: auto;
+}
+
+.icon-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ===== الصورة الرمزية (Avatar) ===== */
+.avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: var(--primary);
+    color: var(--light);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+
+.avatar-text {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+}
+
+/* ===== المحتوى ===== */
+.content {
+    flex: 1;
+    background-color: #f5f8fb;
+    overflow-y: auto;
+    padding-bottom: var(--footer-height);
+}
+
+/* ===== البطاقات ===== */
+.card {
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(0, 0, 0, 0.05);
+    margin-bottom: 1.5rem;
+}
+
+.card-header {
+    background-color: transparent;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    padding: 1rem 1.25rem;
+}
+
+/* البطاقات مع حدود ملونة */
+.border-right-primary {
+    border-right: 5px solid var(--primary);
+}
+    /* * نظام إدارة الصيانة والتركيب
+    * ملف الأنماط المخصصة (CSS)
+    */ 
+   
+   /* ===== المتغيرات ===== */
+   :root {
+       --primary: #0d6efd;
+       --secondary: #6c757d;
+       --success: #20c997;
+       --info: #0dcaf0;
+       --warning: #ffc107;
+       --danger: #dc3545;
+       --light: #f8f9fa;
+       --dark: #212529;
+       
+       --sidebar-width: 260px;
+       --sidebar-collapsed-width: 70px;
+       --topbar-height: 60px;
+       --footer-height: 60px;
+       
+       --font-primary: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+   }
+   
+   /* ===== عام ===== */
+   html, body {
+       height: 100%;
+       font-family: var(--font-primary);
+       font-size: 14px;
+   }
+   
+   a {
+       color: var(--primary);
+       text-decoration: none;
+   }
+   
+   a:hover {
+       color: #0257d5;
+   }
+   
+   /* ===== مؤشر التحميل ===== */
+   .loading-overlay {
+       position: fixed;
+       top: 0;
+       left: 0;
+       width: 100%;
+       height: 100%;
+       background-color: rgba(255, 255, 255, 0.9);
+       display: flex;
+       flex-direction: column;
+       justify-content: center;
+       align-items: center;
+       z-index: 9999;
+   }
+   
+   /* ===== تخطيط الصفحة ===== */
+   .layout-container {
+       display: flex;
+       width: 100%;
+       min-height: 100vh;
+   }
+   
+   /* ===== الشريط الجانبي ===== */
+   .sidebar {
+       width: var(--sidebar-width);
+       background-color: var(--dark);
+       color: var(--light);
+       transition: all 0.3s;
+       z-index: 1000;
+       box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+   }
+   
+   .sidebar-header {
+       display: flex;
+       align-items: center;
+       justify-content: space-between;
+       padding: 15px;
+       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+   }
+   
+   .sidebar-logo {
+       margin: 0;
+       font-size: 1.2rem;
+       color: var(--light);
+       white-space: nowrap;
+       overflow: hidden;
+       text-overflow: ellipsis;
+   }
+   
+   .sidebar-content {
+       padding: 15px 0;
+   }
+   
+   .sidebar-nav {
+       list-style: none;
+       padding: 0;
+       margin: 0;
+   }
+   
+   .sidebar-item {
+       margin-bottom: 5px;
+   }
+   
+   .sidebar-link {
+       display: flex;
+       align-items: center;
+       padding: 10px 15px;
+       color: rgba(255, 255, 255, 0.8);
+       transition: all 0.3s;
+   }
+   
+   .sidebar-link i {
+       margin-left: 10px;
+       font-size: 1.1rem;
+   }
+   
+   .sidebar-link:hover {
+       color: var(--light);
+       background-color: rgba(255, 255, 255, 0.1);
+   }
+   
+   .sidebar-item.active .sidebar-link {
+       color: var(--light);
+       background-color: var(--primary);
+   }
+   
+   /* الشريط الجانبي المصغر */
+   body.sidebar-collapsed .sidebar {
+       width: var(--sidebar-collapsed-width);
+   }
+   
+   body.sidebar-collapsed .sidebar-logo,
+   body.sidebar-collapsed .sidebar-link span {
+       display: none;
+   }
+   
+   body.sidebar-collapsed .sidebar-link {
+       justify-content: center;
+       padding: 15px 0;
+   }
+   
+   body.sidebar-collapsed .sidebar-link i {
+       margin: 0;
+       font-size: 1.4rem;
+   }
+   
+   /* ===== المحتوى الرئيسي ===== */
+   .main-content {
+       flex: 1;
+       display: flex;
+       flex-direction: column;
+       width: calc(100% - var(--sidebar-width));
+       margin-right: var(--sidebar-width);
+       transition: all 0.3s;
+   }
+   
+   body.sidebar-collapsed .main-content {
+       width: calc(100% - var(--sidebar-collapsed-width));
+       margin-right: var(--sidebar-collapsed-width);
+   }
+   
+   /* ===== شريط التنقل العلوي ===== */
+   .navbar {
+       height: var(--topbar-height);
+       box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+       padding: 0 1rem;
+   }
+   
+   .navbar .btn-icon {
+       padding: 0.25rem 0.5rem;
+       border: none;
+       background: transparent;
+   }
+   
+   .notification-badge {
+       position: absolute;
+       top: 5px;
+       right: 3px;
+       font-size: 0.6rem;
+   }
+   
+   .notifications-dropdown {
+       width: 300px;
+       max-height: 350px;
+       overflow-y: auto;
+   }
+   
+   .notifications-list {
+       max-height: 250px;
+       overflow-y: auto;
+   }
+   
+   .icon-circle {
+       width: 40px;
+       height: 40px;
+       border-radius: 50%;
+       display: flex;
+       align-items: center;
+       justify-content: center;
+   }
+   
+   /* ===== الصورة الرمزية (Avatar) ===== */
+   .avatar {
+       width: 36px;
+       height: 36px;
+       border-radius: 50%;
+       background-color: var(--primary);
+       color: var(--light);
+       display: flex;
+       align-items: center;
+       justify-content: center;
+       font-weight: bold;
+   }
+   
+   .avatar-text {
+       width: 100%;
+       height: 100%;
+       display: flex;
+       align-items: center;
+       justify-content: center;
+       border-radius: 50%;
+   }
+   
+   /* ===== المحتوى ===== */
+   .content {
+       flex: 1;
+       background-color: #f5f8fb;
+       overflow-y: auto;
+       padding-bottom: var(--footer-height);
+   }
+   
+   /* ===== البطاقات ===== */
+   .card {
+       border: none;
+       border-radius: 10px;
+       box-shadow: 0 0 15px rgba(0, 0, 0, 0.05);
+       margin-bottom: 1.5rem;
+   }
+   
+   .card-header {
+       background-color: transparent;
+       border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+       padding: 1rem 1.25rem;
+   }
+   
+   /* البطاقات مع حدود ملونة */
+   .border-right-primary {
+       border-right: 5px solid var(--primary);
+   }
+   
+   .border-right-success {
+       border-right: 5px solid var(--success);
+   }
+   
+   .border-right-info {
+       border-right: 5px solid var(--info);
+   }
+   
+   .border-right-warning {
+       border-right: 5px solid var(--warning);
+   }
+   
+   .border-right-danger {
+       border-right: 5px solid var(--danger);
+   }
+   
+   /* ===== أيقونات البطاقات ===== */
+   .icon-shape {
+       width: 48px;
+       height: 48px;
+       display: flex;
+       align-items: center;
+       justify-content: center;
+       border-radius: 10px;
+       font-size: 1.5rem;
+   }
+   
+   .bg-light-primary {
+       background-color: rgba(13, 110, 253, 0.1);
+   }
+   
+   .bg-light-success {
+       background-color: rgba(32, 201, 151, 0.1);
+   }
+   
+   .bg-light-info {
+       background-color: rgba(13, 202, 240, 0.1);
+   }
+   
+   .bg-light-warning {
+       background-color: rgba(255, 193, 7, 0.1);
+   }
+   
+   .bg-light-danger {
+       background-color: rgba(220, 53, 69, 0.1);
+   }
+   
+   /* ===== العدادات ===== */
+   .counter-value {
+       font-weight: bold;
+       margin-bottom: 0;
+   }
+   
+   /* ===== الجداول ===== */
+   .table {
+       width: 100%;
+       margin-bottom: 1rem;
+       vertical-align: middle;
+   }
+   
+   .table th {
+       font-weight: 600;
+       white-space: nowrap;
+   }
+   
+   .table td {
+       vertical-align: middle;
+       white-space: nowrap;
+   }
+   
+   /* ===== أزرار وشارات ===== */
+   .badge {
+       padding: 0.4em 0.6em;
+       font-weight: 500;
+   }
+   
+   .badge-circle {
+       width: 32px;
+       height: 32px;
+       display: flex;
+       align-items: center;
+       justify-content: center;
+       border-radius: 50%;
+   }
+   
+   .btn-icon {
+       width: 36px;
+       height: 36px;
+       padding: 0;
+       display: flex;
+       align-items: center;
+       justify-content: center;
+       border-radius: 50%;
+   }
+   
+   /* ===== النماذج ===== */
+   .form-floating > label {
+       right: 0;
+       left: auto;
+   }
+   
+   .form-select {
+       background-position: left 0.75rem center;
+       padding-right: 0.75rem;
+       padding-left: 2rem;
+   }
+   
+   /* ===== التذييل ===== */
+   .footer {
+       height: var(--footer-height);
+       background-color: var(--light);
+       border-top: 1px solid rgba(0, 0, 0, 0.05);
+       padding: 1rem 0;
+       position: absolute;
+       bottom: 0;
+       width: 100%;
+   }
+   
+   /* ===== التنبيهات ===== */
+   .alert {
+       border-radius: 10px;
+       box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+   }
+   
+   /* ===== وسائط الاستجابة ===== */
+   @media (max-width: 767.98px) {
+       .sidebar {
+           position: fixed;
+           top: 0;
+           right: -100%;
+           height: 100vh;
+           transition: all 0.3s;
+       }
+       
+       body.sidebar-open .sidebar {
+           right: 0;
+       }
+       
+       .main-content {
+           width: 100%;
+           margin-right: 0;
+       }
+       
+       body.sidebar-collapsed .main-content {
+           width: 100%;
+           margin-right: 0;
+       }
+   }
+   
+   /* ===== Animation ===== */
+   @keyframes fadeIn {
+       from {
+           opacity: 0;
+       }
+       to {
+           opacity: 1;
+       }
+   }
+   
+   .fade-in {
+       animation: fadeIn 0.5s;
+   }
