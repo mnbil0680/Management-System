@@ -77,6 +77,17 @@ const sidebar = {
 const notifications = {
     init: () => {
         notifications.loadNotifications();
+        // Add notification badge to all bell icons
+        const bellIcons = document.querySelectorAll('#notificationsDropdown');
+        bellIcons.forEach(icon => {
+            const badge = document.createElement('span');
+            badge.className = 'badge bg-danger notification-badge';
+            badge.style.display = 'none';
+            badge.style.position = 'absolute';
+            badge.style.top = '-5px';
+            badge.style.right = '-5px';
+            icon.appendChild(badge);
+        });
         // Refresh notifications every 5 minutes
         setInterval(notifications.loadNotifications, 300000);
     },

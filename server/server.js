@@ -1,13 +1,17 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const database = require('./database');
+const bodyParser = require('body-parser');
+const Database = require('./database');
+const db = new Database();
 
 const app = express();
-const port = process.env.PORT || 3000;
+
 
 // Middleware
-app.use(cors());
-app.use(express.json());
+app.use(cors()); 
+app.use(bodyParser.json()); 
+app.use(bodyParser.urlencoded({ extended: false }));
 
 // Notifications endpoint
 app.get('/api/notifications', async (req, res) => {
@@ -41,52 +45,72 @@ const errorHandler = (err, req, res, next) => {
     res.status(500).json({ error: 'Something went wrong!' });
 };
 
+app.post('/customers', async (req, res) => {
+    try {
+        const result = await db.addCustomer(req.body);
+        if (result.success) {
+            res.status(201).json(result.data);
+        } else {
+            res.status(400).json({ error: result.error });
+        }
+    } catch (error) {
+        res.status(500).json({ error: 'Server error' });
+    }
+});
 // Customer Routes
-app.post('/customers', async (req, res, next) => {
+
+
+app.get('/customers', async (req, res) => {
     try {
-        const customer = await database.createCustomer(req.body);
-        res.status(201).json(customer);
+       const result = await db.getCustomers(req.body);
+        if (result.success) {
+            res.status(201).json(result.data);
+        } else {
+            res.status(400).json({ error: result.error });
+        }
     } catch (error) {
-        next(error);
+        res.status(500).json({ error: 'Server error' });
     }
 });
 
-app.get('/customers', async (req, res, next) => {
+app.get('/customers/:id', async (req, res) => {
     try {
-        const customers = await database.getCustomers(req.query);
-        res.json(customers);
-    } catch (error) {
-        next(error);
-    }
-});
-
-app.get('/customers/:id', async (req, res, next) => {
-    try {
-        const customer = await database.getCustomerById(req.params.id);
+        const customer = await db.getCustomerById(req.params.id);
         if (!customer) return res.status(404).json({ error: 'Customer not found' });
+        if (result.success) {
+            res.status(201).json(result.data);
+        } else {
+            res.status(400).json({ error: result.error });
+        }
         res.json(customer);
     } catch (error) {
-        next(error);
+        res.status(500).json({ error: 'Server error' });
     }
 });
 
-app.put('/customers/:id', async (req, res, next) => {
+app.put('/customers/:id', async (req, res) => {
     try {
-        const customer = await database.updateCustomer(req.params.id, req.body);
-        if (!customer) return res.status(404).json({ error: 'Customer not found' });
-        res.json(customer);
+        const result = await db.updateCustomer(req.params.id, req.body);
+        if (result.success) {
+            res.status(200).json(result.data);
+        } else {
+            res.status(400).json({ error: result.error });
+        }
     } catch (error) {
-        next(error);
+        res.status(500).json({ error: 'Server error' });
     }
 });
 
-app.delete('/customers/:id', async (req, res, next) => {
+app.delete('/customers/:id', async (req, res) => {
     try {
-        const customer = await database.deleteCustomer(req.params.id);
-        if (!customer) return res.status(404).json({ error: 'Customer not found' });
-        res.json({ message: 'Customer deleted successfully' });
+        const result = await db.deleteCustomer(req.params.id);
+        if (result.success) {
+            res.status(200).json({ message: 'Customer deleted successfully' });
+        } else {
+            res.status(400).json({ error: result.error });
+        }
     } catch (error) {
-        next(error);
+        res.status(500).json({ error: 'Server error' });
     }
 });
 //////////////////////////////////////////////////////////////////////////////////
@@ -241,12 +265,10 @@ app.delete('/api/technicians/:id', async (req, res, next) => {
 app.use(errorHandler);
 
 // Start server
-app.listen(port, async () => {
-    try {
-        await database.connect();
-        console.log(`Server is running on port ${port}`);
-    } catch (error) {
-        console.error('Failed to start server:', error);
-        process.exit(1);
-    }
-});
+
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+    console.log(`Server has started on port ${port}...`);
+    db.connect();
+}); // Start the server on port 3000

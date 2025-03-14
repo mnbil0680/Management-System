@@ -36,16 +36,18 @@ class Database {
         }
     }
 
-    // Customer CRUD Operations
-    async createCustomer(customerData) {
+    async addCustomer(customerData) {
         try {
             const customer = new Customer(customerData);
-            return await customer.save();
+            const savedCustomer = await customer.save();
+            return { success: true, data: savedCustomer };
         } catch (error) {
-            console.error('Error creating customer:', error);
-            throw error;
+            return { success: false, error: error.message };
         }
     }
+
+    // Customer CRUD Operations
+    
 
     async getCustomers(filter = {}, useCache = true) {
         try {

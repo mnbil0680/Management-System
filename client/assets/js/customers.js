@@ -23,13 +23,20 @@ const customerManagement = {
         try {
             utils.showLoading();
             const response = await fetch(`${this.apiBaseUrl}/customers`);
-            if (!response.ok) throw new Error('Failed to fetch customers');
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || 'Failed to fetch customers');
+            }
             
             const customers = await response.json();
+            if (!Array.isArray(customers)) {
+                throw new Error('Invalid data format received from server');
+            }
+            
             this.initDataTable(customers);
         } catch (error) {
             console.error('Error loading customers:', error);
-            utils.showToast('حدث خطأ أثناء تحميل بيانات العملاء', 'danger');
+            utils.showToast('حدث خطأ أثناء تحميل بيانات العملاء: ' + error.message, 'danger');
         } finally {
             utils.hideLoading();
         }
@@ -263,11 +270,21 @@ const customerManagement = {
         $('#editCustomerModal').modal('show');
     },
 
+    // Store last deleted customer for undo functionality
+    lastDeletedCustomer: null,
+
     // Handle edit customer form submit
     handleEditCustomerSubmit: async function() {
         const form = document.getElementById('editCustomerForm');
         if (!form.checkValidity()) {
             form.classList.add('was-validated');
+            return;
+        }
+
+        // Additional validation
+        const phone = form.querySelector('#editCustomerPhone').value;
+        if (!/^\d{9}$/.test(phone)) {
+            utils.showToast('رقم الهاتف يجب أن يتكون من 9 أرقام', 'warning');
             return;
         }
 
@@ -331,6 +348,15 @@ const customerManagement = {
     // Handle delete customer confirmation
     handleDeleteCustomerConfirm: async function() {
         const customerId = $('#deleteCustomerId').val();
+        const row = this.customersTable.row($(`#customer-${customerId}`).closest('tr'));
+        const customerData = row.data();
+
+        // Store customer data for potential undo
+        this.lastDeletedCustomer = {
+            data: customerData,
+            row: row
+        };
+
         try {
             utils.showLoading();
             
@@ -346,7 +372,70 @@ const customerManagement = {
                 .draw();
 
             $('#deleteCustomerModal').modal('hide');
-            utils.showToast('تم حذف العميل بنجاح', 'success');
+            const undoToast = $(`
+                <div class="toast-container position-fixed bottom-0 end-0 p-3">
+                    <div class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+                        <div class="toast-header">
+                            <strong class="me-auto">تم حذف العميل</strong>
+                            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+                        </div>
+                        <div class="toast-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span>تم حذف العميل بنجاح</span>
+                                <button class="btn btn-sm btn-link p-0 undo-delete">تراجع</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `);
+
+            $('body').append(undoToast);
+            const toast = new bootstrap.Toast(undoToast.find('.toast')[0], { delay: 5000 });
+            toast.show();
+
+            undoToast.find('.undo-delete').on('click', async () => {
+                if (this.lastDeletedCustomer) {
+                    try {
+                        const response = await fetch(`${this.apiBaseUrl}/customers`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                name: this.lastDeletedCustomer.data[1],
+                                phone: this.lastDeletedCustomer.data[2].replace('+966', ''),
+                                email: this.lastDeletedCustomer.data[3] === '-' ? '' : this.lastDeletedCustomer.data[3],
+                                address: { street: this.lastDeletedCustomer.data[4] },
+                                type: $(this.lastDeletedCustomer.data[5]).text() === 'شركة' ? 'company' : 'individual'
+                            })
+                        });
+
+                        if (!response.ok) throw new Error('Failed to restore customer');
+                        const restoredCustomer = await response.json();
+
+                        this.customersTable.row.add([
+                            restoredCustomer._id,
+                            restoredCustomer.name,
+                            `+966${restoredCustomer.phone}`,
+                            restoredCustomer.email || '-',
+                            restoredCustomer.address?.street || '-',
+                            `<span class="badge bg-${restoredCustomer.type === 'company' ? 'warning' : 'primary'}">${restoredCustomer.type === 'company' ? 'شركة' : 'فرد'}</span>`,
+                            this.generateActionButtons()
+                        ]).draw();
+
+                        utils.showToast('تم استعادة العميل بنجاح', 'success');
+                        this.lastDeletedCustomer = null;
+                        toast.hide();
+                        undoToast.remove();
+                    } catch (error) {
+                        console.error('Error restoring customer:', error);
+                        utils.showToast('حدث خطأ أثناء استعادة العميل', 'danger');
+                    }
+                }
+            });
+
+            undoToast.on('hidden.bs.toast', () => {
+                undoToast.remove();
+                this.lastDeletedCustomer = null;
+            });
         } catch (error) {
             utils.showToast('حدث خطأ أثناء حذف العميل', 'danger');
             console.error('Error deleting customer:', error);
