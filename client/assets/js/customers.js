@@ -2,10 +2,11 @@
 
 const customerManagement = {
     customersTable: null,
+    apiBaseUrl: 'http://localhost:3000',
 
     // Initialize customer management functionality
-    init: function() {
-        this.initDataTable();
+    init: async function() {
+        await this.loadCustomers();
         this.initFormValidation();
         this.initEventListeners();
         this.setupCustomerTypeToggle();
@@ -17,12 +18,40 @@ const customerManagement = {
         $('#loadingOverlay').fadeOut();
     },
 
+    // Load customers from API
+    loadCustomers: async function() {
+        try {
+            utils.showLoading();
+            const response = await fetch(`${this.apiBaseUrl}/customers`);
+            if (!response.ok) throw new Error('Failed to fetch customers');
+            
+            const customers = await response.json();
+            this.initDataTable(customers);
+        } catch (error) {
+            console.error('Error loading customers:', error);
+            utils.showToast('حدث خطأ أثناء تحميل بيانات العملاء', 'danger');
+        } finally {
+            utils.hideLoading();
+        }
+    },
+
     // Initialize DataTable with Arabic language support
-    initDataTable: function() {
+    initDataTable: function(customers) {
+        const tableData = customers.map(customer => [
+            customer._id,
+            customer.name,
+            `+966${customer.phone}`,
+            customer.email || '-',
+            customer.address?.street || '-',
+            `<span class="badge bg-${customer.type === 'company' ? 'warning' : 'primary'}">${customer.type === 'company' ? 'شركة' : 'فرد'}</span>`,
+            this.generateActionButtons()
+        ]);
+
         this.customersTable = $('#customersTable').DataTable({
             language: {
                 url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/ar.json'
             },
+            data: tableData,
             dom: "<'row'<'col-sm-12'tr>>" +
                  "<'row'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
             lengthChange: false,
@@ -32,7 +61,7 @@ const customerManagement = {
             paging: true,
             pageLength: 10,
             responsive: true,
-            createdRow: function(row, data, dataIndex) {
+            createdRow: function(row, data) {
                 $(row).attr('id', 'customer-' + data[0]);
             }
         });
@@ -159,16 +188,35 @@ const customerManagement = {
 
         try {
             utils.showLoading();
-            const customerData = this.getFormData('addCustomerForm');
+            const formData = this.getFormData('addCustomerForm');
             
-            // Add new row to DataTable
+            const customerData = {
+                name: formData.customerName,
+                phone: formData.customerPhone,
+                email: formData.customerEmail,
+                address: { street: formData.customerAddress },
+                type: formData.customerType === 'شركة' ? 'company' : 'individual',
+                companyDetails: formData.customerType === 'شركة' ? {
+                    registrationNumber: formData.companyRegNumber
+                } : undefined
+            };
+
+            const response = await fetch(`${this.apiBaseUrl}/customers`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(customerData)
+            });
+
+            if (!response.ok) throw new Error('Failed to add customer');
+            const newCustomer = await response.json();
+
             this.customersTable.row.add([
-                this.customersTable.data().length + 1001,
-                customerData.customerName,
-                customerData.customerPhone,
-                customerData.customerEmail || '-',
-                customerData.customerAddress,
-                `<span class="badge bg-${customerData.customerType === 'شركة' ? 'warning' : 'primary'}">${customerData.customerType}</span>`,
+                newCustomer._id,
+                newCustomer.name,
+                `+966${newCustomer.phone}`,
+                newCustomer.email || '-',
+                newCustomer.address?.street || '-',
+                `<span class="badge bg-${newCustomer.type === 'company' ? 'warning' : 'primary'}">${newCustomer.type === 'company' ? 'شركة' : 'فرد'}</span>`,
                 this.generateActionButtons()
             ]).draw();
 
@@ -225,16 +273,37 @@ const customerManagement = {
 
         try {
             utils.showLoading();
-            const customerData = this.getFormData('editCustomerForm');
-            
-            const row = this.customersTable.row($(`#customer-${customerData.customerId}`).closest('tr'));
+            const formData = this.getFormData('editCustomerForm');
+            const customerId = formData.editCustomerId;
+
+            const customerData = {
+                name: formData.editCustomerName,
+                phone: formData.editCustomerPhone,
+                email: formData.editCustomerEmail,
+                address: { street: formData.editCustomerAddress },
+                type: formData.editCustomerType === 'شركة' ? 'company' : 'individual',
+                companyDetails: formData.editCustomerType === 'شركة' ? {
+                    registrationNumber: formData.editCompanyRegNumber
+                } : undefined
+            };
+
+            const response = await fetch(`${this.apiBaseUrl}/customers/${customerId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(customerData)
+            });
+
+            if (!response.ok) throw new Error('Failed to update customer');
+            const updatedCustomer = await response.json();
+
+            const row = this.customersTable.row($(`#customer-${customerId}`).closest('tr'));
             row.data([
-                customerData.editCustomerId,
-                customerData.editCustomerName,
-                customerData.editCustomerPhone,
-                customerData.editCustomerEmail || '-',
-                customerData.editCustomerAddress,
-                `<span class="badge bg-${customerData.editCustomerType === 'شركة' ? 'warning' : 'primary'}">${customerData.editCustomerType}</span>`,
+                updatedCustomer._id,
+                updatedCustomer.name,
+                `+966${updatedCustomer.phone}`,
+                updatedCustomer.email || '-',
+                updatedCustomer.address?.street || '-',
+                `<span class="badge bg-${updatedCustomer.type === 'company' ? 'warning' : 'primary'}">${updatedCustomer.type === 'company' ? 'شركة' : 'فرد'}</span>`,
                 this.generateActionButtons()
             ]).draw();
 
@@ -265,6 +334,12 @@ const customerManagement = {
         try {
             utils.showLoading();
             
+            const response = await fetch(`${this.apiBaseUrl}/customers/${customerId}`, {
+                method: 'DELETE'
+            });
+
+            if (!response.ok) throw new Error('Failed to delete customer');
+
             this.customersTable
                 .row($(`#customer-${customerId}`).closest('tr'))
                 .remove()
@@ -300,102 +375,3 @@ const customerManagement = {
 $(document).ready(function() {
     customerManagement.init();
 });
-
-
-    // تهيئة DataTables
-    $(document).ready(function() {
-        // إخفاء مؤشر التحميل بعد اكتمال تحميل الصفحة
-        $('#loadingOverlay').fadeOut();
-        
-        // تهيئة جدول العملاء
-        var customersTable = $('#customersTable').DataTable({
-            language: {
-                url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/ar.json',
-            },
-            dom: "<'row'<'col-sm-12'tr>>" +
-                 "<'row'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
-            lengthChange: false,
-            searching: false,
-            ordering: true,
-            info: true,
-            paging: true,
-            pageLength: 10,
-            responsive: true
-        });
-        
-        // تفعيل tooltips
-        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
-        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-            return new bootstrap.Tooltip(tooltipTriggerEl)
-        });
-        
-        // إظهار/إخفاء حقل السجل التجاري حسب نوع العميل
-        $('#customerType').change(function() {
-            if ($(this).val() === 'شركة') {
-                $('.company-field').removeClass('d-none');
-            } else {
-                $('.company-field').addClass('d-none');
-            }
-        });
-        
-        $('#editCustomerType').change(function() {
-            if ($(this).val() === 'شركة') {
-                $('.edit-company-field').removeClass('d-none');
-            } else {
-                $('.edit-company-field').addClass('d-none');
-            }
-        });
-        
-        // تطبيق التحقق من صحة النموذج
-        (function () {
-            'use strict'
-            
-            // استهداف جميع النماذج التي تحتوي على الفئة needs-validation
-            var forms = document.querySelectorAll('.needs-validation')
-            
-            // حلقة لمنع الإرسال وتطبيق التحقق
-            Array.prototype.slice.call(forms)
-                .forEach(function (form) {
-                    form.addEventListener('submit', function (event) {
-                        if (!form.checkValidity()) {
-                            event.preventDefault()
-                            event.stopPropagation()
-                        }
-                        
-                        form.classList.add('was-validated')
-                    }, false)
-                })
-        })();
-        
-        // حدث النقر على زر حفظ العميل الجديد
-        $('#saveCustomerBtn').click(function() {
-            var form = document.getElementById('addCustomerForm');
-            if (form.checkValidity()) {
-                // هنا يتم إرسال البيانات إلى الخادم
-                // للتبسيط، سنقوم بإغلاق النافذة المنبثقة وعرض رسالة نجاح
-                $('#addCustomerModal').modal('hide');
-                
-                // إظهار رسالة نجاح (يمكن استخدام مكتبة toastr أو أي مكتبة أخرى)
-                alert('تم إضافة العميل بنجاح');
-                
-                // إعادة تعيين النموذج
-                form.reset();
-                form.classList.remove('was-validated');
-            } else {
-                form.classList.add('was-validated');
-            }
-        });
-        
-        // تطبيق البحث على الجدول
-        $('#searchCustomer').on('keyup', function() {
-            customersTable.search(this.value).draw();
-        });
-        
-        // تطبيق فلتر نوع العميل
-        $('#customerTypeFilter').on('change', function() {
-            var filterValue = $(this).val();
-            customersTable.column(5).search(filterValue).draw();
-        });
-    });
-
-document.getElementById('currentYear').textContent = new Date().getFullYear();

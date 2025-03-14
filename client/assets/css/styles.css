@@ -623,94 +623,99 @@ body.sidebar-collapsed .main-content {
 /* ===== تحسينات التنبيهات ===== */
 .notifications-dropdown {
     width: var(--notification-width);
+    padding: 0;
     max-height: 400px;
     overflow-y: auto;
-    left: 0;
-    right: auto;
+}
+
+.notifications-list {
     padding: 0;
 }
 
-.notification-item {
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-    transition: background-color var(--transition-speed);
-}
-
-.notification-item:hover {
-    background-color: rgba(0, 0, 0, 0.02);
-}
-
-.notification-item:last-child {
-    border-bottom: none;
-}
-
-/* ===== تحسينات حالة التحميل ===== */
-.loading-state {
-    position: relative;
-    min-height: 100px;
-}
-
-.loading-state::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(255, 255, 255, 0.8);
+.icon-circle {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.loading-state::before {
-    content: "";
+.bg-light-primary {
+    background-color: rgba(13, 110, 253, 0.1);
+}
+
+.bg-light-success {
+    background-color: rgba(32, 201, 151, 0.1);
+}
+
+.bg-light-warning {
+    background-color: rgba(255, 193, 7, 0.1);
+}
+
+.notification-badge {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 2rem;
-    height: 2rem;
-    border: 3px solid var(--primary);
+    top: 10px;
+    right: -20px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+}
+
+/* ===== قائمة المستخدم ===== */
+.avatar {
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
-    border-top-color: transparent;
-    animation: spin 1s linear infinite;
-    z-index: 1;
+    background-color: var(--primary);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
 }
 
-@keyframes spin {
-    to { transform: translate(-50%, -50%) rotate(360deg); }
+.dropdown-menu {
+    margin-top: 0.5rem;
+    min-width: 200px;
 }
 
-/* ===== تحسينات التفاعل ===== */
-.btn,
-.nav-link,
 .dropdown-item {
+    padding: 0.5rem 1rem;
+    display: flex;
+    align-items: center;
+}
+
+.dropdown-item i {
+    margin-left: 0.5rem;
+    font-size: 1.1rem;
+    width: 1.25rem;
+    text-align: center;
+}
+
+/* RTL fixes for dropdowns */
+.dropdown-menu-end {
+    right: auto !important;
+    left: 0 !important;
+}
+
+.dropdown-item.active,
+.dropdown-item:active {
+    background-color: var(--primary);
+    color: white;
+}
+
+.nav-item.dropdown {
     position: relative;
-    overflow: hidden;
 }
 
-.btn::after,
-.nav-link::after,
-.dropdown-item::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 0;
-    height: 0;
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    transition: width 0.3s, height 0.3s;
-    pointer-events: none;
+.nav-link {
+    padding: 0.5rem;
+    display: flex;
+    align-items: center;
 }
 
-.btn:active::after,
-.nav-link:active::after,
-.dropdown-item:active::after {
-    width: 200%;
-    height: 200%;
+.current-user-name {
+    margin-right: 0.5rem;
 }
 
 @media (max-width: 767.98px) {

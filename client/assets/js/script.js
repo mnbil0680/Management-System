@@ -83,13 +83,13 @@ const notifications = {
 
     loadNotifications: async () => {
         try {
-            // Simulated API call - replace with actual API endpoint
-            const response = await fetch('/api/notifications');
+            const response = await fetch('http://localhost:3000/api/notifications');
             const data = await response.json();
             notifications.updateBadge(data.length);
             notifications.renderNotifications(data);
         } catch (error) {
             console.error('Error loading notifications:', error);
+            notifications.updateBadge(0);
         }
     },
 

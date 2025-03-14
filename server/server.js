@@ -9,6 +9,32 @@ const port = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
+// Notifications endpoint
+app.get('/api/notifications', async (req, res) => {
+    try {
+        // Simulated notifications data
+        const notifications = [
+            {
+                id: 1,
+                message: 'طلب صيانة جديد',
+                type: 'primary',
+                icon: 'bi-tools',
+                date: new Date()
+            },
+            {
+                id: 2,
+                message: 'تم إكمال طلب التركيب',
+                type: 'success',
+                icon: 'bi-check-circle',
+                date: new Date()
+            }
+        ];
+        res.json(notifications);
+    } catch (error) {
+        res.status(500).json({ message: 'Error fetching notifications' });
+    }
+});
+
 // Error handler middleware
 const errorHandler = (err, req, res, next) => {
     console.error(err.stack);
@@ -16,7 +42,7 @@ const errorHandler = (err, req, res, next) => {
 };
 
 // Customer Routes
-app.post('/api/customers', async (req, res, next) => {
+app.post('/customers', async (req, res, next) => {
     try {
         const customer = await database.createCustomer(req.body);
         res.status(201).json(customer);
@@ -25,7 +51,7 @@ app.post('/api/customers', async (req, res, next) => {
     }
 });
 
-app.get('/api/customers', async (req, res, next) => {
+app.get('/customers', async (req, res, next) => {
     try {
         const customers = await database.getCustomers(req.query);
         res.json(customers);
@@ -34,7 +60,7 @@ app.get('/api/customers', async (req, res, next) => {
     }
 });
 
-app.get('/api/customers/:id', async (req, res, next) => {
+app.get('/customers/:id', async (req, res, next) => {
     try {
         const customer = await database.getCustomerById(req.params.id);
         if (!customer) return res.status(404).json({ error: 'Customer not found' });
@@ -44,7 +70,7 @@ app.get('/api/customers/:id', async (req, res, next) => {
     }
 });
 
-app.put('/api/customers/:id', async (req, res, next) => {
+app.put('/customers/:id', async (req, res, next) => {
     try {
         const customer = await database.updateCustomer(req.params.id, req.body);
         if (!customer) return res.status(404).json({ error: 'Customer not found' });
@@ -54,7 +80,7 @@ app.put('/api/customers/:id', async (req, res, next) => {
     }
 });
 
-app.delete('/api/customers/:id', async (req, res, next) => {
+app.delete('/customers/:id', async (req, res, next) => {
     try {
         const customer = await database.deleteCustomer(req.params.id);
         if (!customer) return res.status(404).json({ error: 'Customer not found' });
@@ -63,7 +89,7 @@ app.delete('/api/customers/:id', async (req, res, next) => {
         next(error);
     }
 });
-
+//////////////////////////////////////////////////////////////////////////////////
 // Inventory Routes
 app.post('/api/inventory', async (req, res, next) => {
     try {
