@@ -14,7 +14,7 @@ app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: false }));
 
 // Notifications endpoint
-app.get('/api/notifications', async (req, res) => {
+app.get('/notifications', async (req, res) => {
     try {
         // Simulated notifications data
         const notifications = [
@@ -45,6 +45,10 @@ const errorHandler = (err, req, res, next) => {
     res.status(500).json({ error: 'Something went wrong!' });
 };
 
+///////////////////////////////////////////////////////////////////////
+// Customer Routes //
+////////////////////
+
 app.post('/customers', async (req, res) => {
     try {
         const result = await db.addCustomer(req.body);
@@ -57,30 +61,20 @@ app.post('/customers', async (req, res) => {
         res.status(500).json({ error: 'Server error' });
     }
 });
-// Customer Routes
 
-
-app.get('/customers', async (req, res) => {
-    try {
-       const result = await db.getCustomers(req.body);
-        if (result.success) {
-            res.status(201).json(result.data);
-        } else {
-            res.status(400).json({ error: result.error });
-        }
-    } catch (error) {
-        res.status(500).json({ error: 'Server error' });
-    }
+app.get('/customers', (req, res) => {
+    db.getCustomers().then(data => {
+        res.send(data);
+    }).catch(err => {
+        res.status(500).send(err);
+    });
 });
 
 app.get('/customers/:id', async (req, res) => {
     try {
         const customer = await db.getCustomerById(req.params.id);
-        if (!customer) return res.status(404).json({ error: 'Customer not found' });
-        if (result.success) {
-            res.status(201).json(result.data);
-        } else {
-            res.status(400).json({ error: result.error });
+        if (!customer) {
+            return res.status(404).json({ error: 'Customer not found' });
         }
         res.json(customer);
     } catch (error) {
@@ -90,12 +84,11 @@ app.get('/customers/:id', async (req, res) => {
 
 app.put('/customers/:id', async (req, res) => {
     try {
-        const result = await db.updateCustomer(req.params.id, req.body);
-        if (result.success) {
-            res.status(200).json(result.data);
-        } else {
-            res.status(400).json({ error: result.error });
+        const updatedCustomer = await db.updateCustomer(req.params.id, req.body);
+        if (!updatedCustomer) {
+            return res.status(404).json({ error: 'Customer not found' });
         }
+        res.json(updatedCustomer);
     } catch (error) {
         res.status(500).json({ error: 'Server error' });
     }
@@ -103,16 +96,16 @@ app.put('/customers/:id', async (req, res) => {
 
 app.delete('/customers/:id', async (req, res) => {
     try {
-        const result = await db.deleteCustomer(req.params.id);
-        if (result.success) {
-            res.status(200).json({ message: 'Customer deleted successfully' });
-        } else {
-            res.status(400).json({ error: result.error });
+        const deletedCustomer = await db.deleteCustomer(req.params.id);
+        if (!deletedCustomer) {
+            return res.status(404).json({ error: 'Customer not found' });
         }
+        res.json({ message: 'Customer deleted successfully' });
     } catch (error) {
         res.status(500).json({ error: 'Server error' });
     }
 });
+
 //////////////////////////////////////////////////////////////////////////////////
 // Inventory Routes
 app.post('/api/inventory', async (req, res, next) => {

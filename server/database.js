@@ -49,6 +49,20 @@ class Database {
     // Customer CRUD Operations
     
 
+    // async getCustomers(id = null) {
+    //     try {
+    //         if (id) {
+    //             const customer = await Customer.findById(id);
+    //             return { success: true, data: customer };
+    //         } else {
+    //             const customers = await Customer.find().sort({ date: -1 });
+    //             return { success: true, data: customers };
+    //         }
+    //     } catch (error) {
+    //         return { success: false, error: error.message };
+    //     }
+    // }
+
     async getCustomers(filter = {}, useCache = true) {
         try {
             const cacheKey = `customers:${JSON.stringify(filter)}`;

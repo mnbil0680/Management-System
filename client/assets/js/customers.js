@@ -1,182 +1,268 @@
-// Customer Management Script
-
 const customerManagement = {
     customersTable: null,
     apiBaseUrl: 'http://localhost:3000',
 
-    // Initialize customer management functionality
     init: async function() {
         await this.loadCustomers();
-        this.initFormValidation();
         this.initEventListeners();
         this.setupCustomerTypeToggle();
-        this.hideLoadingOverlay();
     },
 
-    // Hide loading overlay
-    hideLoadingOverlay: function() {
-        $('#loadingOverlay').fadeOut();
-    },
-
-    // Load customers from API
     loadCustomers: async function() {
         try {
             utils.showLoading();
             const response = await fetch(`${this.apiBaseUrl}/customers`);
             if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || 'Failed to fetch customers');
+                throw new Error('Failed to fetch customers');
             }
-            
             const customers = await response.json();
-            if (!Array.isArray(customers)) {
-                throw new Error('Invalid data format received from server');
-            }
-            
             this.initDataTable(customers);
+            this.updateCustomerStats(customers);
         } catch (error) {
-            console.error('Error loading customers:', error);
-            utils.showToast('حدث خطأ أثناء تحميل بيانات العملاء: ' + error.message, 'danger');
+            console.error('Error:', error);
+            utils.showToast('حدث خطأ أثناء تحميل بيانات العملاء', 'error');
         } finally {
             utils.hideLoading();
         }
     },
 
-    // Initialize DataTable with Arabic language support
     initDataTable: function(customers) {
-        const tableData = customers.map(customer => [
-            customer._id,
-            customer.name,
-            `+966${customer.phone}`,
-            customer.email || '-',
-            customer.address?.street || '-',
-            `<span class="badge bg-${customer.type === 'company' ? 'warning' : 'primary'}">${customer.type === 'company' ? 'شركة' : 'فرد'}</span>`,
-            this.generateActionButtons()
-        ]);
+        if (this.customersTable) {
+            this.customersTable.destroy();
+        }
 
         this.customersTable = $('#customersTable').DataTable({
+            data: customers,
+            columns: [
+                { data: '_id' },
+                { data: 'name' },
+                { 
+                    data: 'phone',
+                    render: data => data ? `+966${data}` : '-'
+                },
+                { 
+                    data: 'email',
+                    render: data => data || '-'
+                },
+                { data: 'address' },
+                { 
+                    data: 'type',
+                    render: data => `<span class="badge bg-${data === 'company' ? 'info' : 'primary'}">${data === 'company' ? 'شركة' : 'فرد'}</span>`
+                },
+                {
+                    data: null,
+                    orderable: false,
+                    render: function(data) {
+                        return `
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-link text-primary view-customer" data-id="${data._id}">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                                <button class="btn btn-link text-success edit-customer" data-id="${data._id}">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-link text-danger delete-customer" data-id="${data._id}">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        `;
+                    }
+                }
+            ],
             language: {
                 url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/ar.json'
             },
-            data: tableData,
-            dom: "<'row'<'col-sm-12'tr>>" +
-                 "<'row'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
-            lengthChange: false,
-            searching: true,
-            ordering: true,
-            info: true,
-            paging: true,
-            pageLength: 10,
-            responsive: true,
-            createdRow: function(row, data) {
-                $(row).attr('id', 'customer-' + data[0]);
+            order: [[0, 'desc']],
+            responsive: true
+        });
+    },
+
+    updateCustomerStats: function(customers) {
+        const totalCustomers = customers.length;
+        const newCustomersThisMonth = customers.filter(c => {
+            const createdDate = new Date(c.createdAt);
+            const now = new Date();
+            return createdDate.getMonth() === now.getMonth() && 
+                   createdDate.getFullYear() === now.getFullYear();
+        }).length;
+        const individualCustomers = customers.filter(c => c.type === 'individual').length;
+        const companyCustomers = customers.filter(c => c.type === 'company').length;
+
+        // Update stats in the UI
+        $('.counter-value').each(function() {
+            const $this = $(this);
+            if ($this.closest('.card').find('.text-muted').text().includes('إجمالي')) {
+                $this.text(totalCustomers);
+            } else if ($this.closest('.card').find('.text-muted').text().includes('جدد')) {
+                $this.text(newCustomersThisMonth);
+            } else if ($this.closest('.card').find('.text-muted').text().includes('أفراد')) {
+                $this.text(individualCustomers);
+            } else if ($this.closest('.card').find('.text-muted').text().includes('شركات')) {
+                $this.text(companyCustomers);
             }
         });
-
-        // Add search functionality
-        $('#searchCustomer').on('keyup', (e) => {
-            this.customersTable.search(e.target.value).draw();
-        });
-
-        // Add customer type filter
-        $('#customerTypeFilter').on('change', (e) => {
-            const filterValue = e.target.value;
-            this.customersTable.column(5).search(filterValue).draw();
-        });
     },
 
-    // Initialize form validation
-    initFormValidation: function() {
-        const forms = document.querySelectorAll('.needs-validation');
-        forms.forEach(form => {
-            form.addEventListener('submit', event => {
-                if (!form.checkValidity()) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                }
-                form.classList.add('was-validated');
-            });
-        });
-    },
-
-    // Initialize Bootstrap tooltips
-    initTooltips: function() {
-        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-        tooltipTriggerList.map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
-    },
-
-    // Setup event listeners
     initEventListeners: function() {
-        // Add customer form submission
-        $('#saveCustomerBtn').on('click', async (e) => {
+        $('#addCustomerForm').on('submit', (e) => {
             e.preventDefault();
-            const form = document.getElementById('addCustomerForm');
-            
-            if (!form.checkValidity()) {
-                form.classList.add('was-validated');
-                return;
-            }
-
-            const formData = {
-                name: $('#customerName').val(),
-                phone: $('#customerPhone').val(),
-                email: $('#customerEmail').val() || null,
-                address: $('#customerAddress').val(),
-                type: $('#customerType').val(),
-                notes: $('#customerNotes').val() || null
-            };
-
-            if (formData.type === 'company') {
-                formData.companyRegNumber = $('#companyRegNumber').val();
-            }
-
-            try {
-                const response = await fetch(`${this.apiBaseUrl}/customers`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(formData)
-                });
-
-                if (!response.ok) {
-                    throw new Error('Failed to add customer');
-                }
-
-                const result = await response.json();
-                
-                // Show success message
-                utils.showToast('تم إضافة العميل بنجاح', 'success');
-                
-                // Reset and close form
-                $('#addCustomerModal').modal('hide');
-                form.reset();
-                form.classList.remove('was-validated');
-                
-                // Refresh table
-                this.refreshTable();
-
-            } catch (error) {
-                console.error('Error:', error);
-                utils.showToast('حدث خطأ أثناء إضافة العميل', 'error');
-            }
+            this.addCustomer();
         });
 
-        // Handle company registration field visibility
-        $('#customerType').on('change', function() {
-            $('.company-field').toggleClass('d-none', $(this).val() !== 'company');
-            $('#companyRegNumber').prop('required', $(this).val() === 'company');
+        $('#editCustomerForm').on('submit', (e) => {
+            e.preventDefault();
+            this.updateCustomer();
+        });
+
+        this.initTableEventListeners();
+    },
+
+    initTableEventListeners: function() {
+        $('#customersTable').on('click', '.view-customer', (e) => {
+            const id = $(e.currentTarget).data('id');
+            this.viewCustomer(id);
+        });
+
+        $('#customersTable').on('click', '.edit-customer', (e) => {
+            const id = $(e.currentTarget).data('id');
+            this.editCustomer(id);
+        });
+
+        $('#customersTable').on('click', '.delete-customer', (e) => {
+            const id = $(e.currentTarget).data('id');
+            this.deleteCustomer(id);
         });
     },
 
-    refreshTable: function() {
-        if (this.customersTable) {
-            this.customersTable.ajax.reload();
+    addCustomer: async function() {
+        try {
+            const formData = new FormData($('#addCustomerForm')[0]);
+            const customerData = Object.fromEntries(formData.entries());
+
+            const response = await fetch(`${this.apiBaseUrl}/customers`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(customerData)
+            });
+
+            if (!response.ok) throw new Error('Failed to add customer');
+
+            utils.showToast('تم إضافة العميل بنجاح', 'success');
+            $('#addCustomerModal').modal('hide');
+            this.loadCustomers();
+        } catch (error) {
+            utils.showToast('حدث خطأ أثناء إضافة العميل', 'error');
         }
+    },
+
+    viewCustomer: async function(id) {
+        try {
+            const response = await fetch(`${this.apiBaseUrl}/customers/${id}`);
+            if (!response.ok) throw new Error('Failed to fetch customer details');
+            
+            const customer = await response.json();
+            this.populateViewModal(customer);
+            $('#viewCustomerModal').modal('show');
+        } catch (error) {
+            utils.showToast('حدث خطأ أثناء تحميل بيانات العميل', 'error');
+        }
+    },
+
+    editCustomer: async function(id) {
+        try {
+            const response = await fetch(`${this.apiBaseUrl}/customers/${id}`);
+            if (!response.ok) throw new Error('Failed to fetch customer details');
+            
+            const customer = await response.json();
+            this.populateEditModal(customer);
+            $('#editCustomerModal').modal('show');
+        } catch (error) {
+            utils.showToast('حدث خطأ أثناء تحميل بيانات العميل', 'error');
+        }
+    },
+
+    updateCustomer: async function() {
+        try {
+            const id = $('#editCustomerId').val();
+            const formData = new FormData($('#editCustomerForm')[0]);
+            const customerData = Object.fromEntries(formData.entries());
+
+            const response = await fetch(`${this.apiBaseUrl}/customers/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(customerData)
+            });
+
+            if (!response.ok) throw new Error('Failed to update customer');
+
+            utils.showToast('تم تحديث بيانات العميل بنجاح', 'success');
+            $('#editCustomerModal').modal('hide');
+            this.loadCustomers();
+        } catch (error) {
+            utils.showToast('حدث خطأ أثناء تحديث بيانات العميل', 'error');
+        }
+    },
+
+    deleteCustomer: async function(id) {
+        if (!confirm('هل أنت متأكد من حذف هذا العميل؟')) return;
+
+        try {
+            const response = await fetch(`${this.apiBaseUrl}/customers/${id}`, {
+                method: 'DELETE'
+            });
+
+            if (!response.ok) throw new Error('Failed to delete customer');
+
+            utils.showToast('تم حذف العميل بنجاح', 'success');
+            this.loadCustomers();
+        } catch (error) {
+            utils.showToast('حدث خطأ أثناء حذف العميل', 'error');
+        }
+    },
+
+    populateViewModal: function(customer) {
+        $('#viewCustomerId').text(customer._id);
+        $('#viewCustomerName').text(customer.name);
+        $('#viewCustomerPhone').text(`+966${customer.phone}`);
+        $('#viewCustomerEmail').text(customer.email || '-');
+        $('#viewCustomerAddress').text(customer.address);
+        $('#viewCustomerType').html(
+            `<span class="badge bg-${customer.type === 'company' ? 'info' : 'primary'}">
+                ${customer.type === 'company' ? 'شركة' : 'فرد'}
+            </span>`
+        );
+    },
+
+    populateEditModal: function(customer) {
+        $('#editCustomerId').val(customer._id);
+        $('#editCustomerName').val(customer.name);
+        $('#editCustomerPhone').val(customer.phone);
+        $('#editCustomerEmail').val(customer.email);
+        $('#editCustomerAddress').val(customer.address);
+        $('#editCustomerType').val(customer.type);
+        
+        // Toggle company fields if needed
+        this.toggleCompanyFields($('#editCustomerType'));
+    },
+
+    setupCustomerTypeToggle: function() {
+        $('#customerType, #editCustomerType').on('change', function() {
+            const companyFields = $(this).closest('form').find('.company-field');
+            companyFields.toggleClass('d-none', $(this).val() !== 'company');
+        });
+    },
+
+    toggleCompanyFields: function($select) {
+        const companyFields = $select.closest('form').find('.company-field');
+        companyFields.toggleClass('d-none', $select.val() !== 'company');
     }
 };
 
-// Initialize customer management when DOM is ready
-$(document).ready(function() {
+// Initialize when document is ready
+$(document).ready(() => {
     customerManagement.init();
 });
