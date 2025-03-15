@@ -12,14 +12,16 @@ async function initializeCustomersTable() {
         columns: [
             { 
                 data: null,
+                title: 'اسم العميل',
+                className: 'align-middle',
                 render: function(data) {
                     return `
-                        <div class="d-flex align-items-center">
-                            <div class="avatar-initial rounded-circle bg-light-primary me-2">
-                                ${data.name.charAt(0)}
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="customer-avatar rounded-circle d-flex align-items-center justify-content-center">
+                                ${data.name.charAt(0).toUpperCase()}
                             </div>
                             <div>
-                                <div class="fw-medium">${data.name}</div>
+                                <h6 class="mb-0">${data.name}</h6>
                                 <small class="text-muted">${formatDate(data.createdAt)}</small>
                             </div>
                         </div>
@@ -28,35 +30,76 @@ async function initializeCustomersTable() {
             },
             { 
                 data: 'phone',
+                title: 'رقم الجوال',
+                className: 'align-middle text-center',
                 render: function(data) {
-                    return `<span dir="ltr">${formatPhoneNumber(data)}</span>`;
+                    return `<span class="phone-number" dir="ltr">${formatPhoneNumber(data)}</span>`;
                 }
             },
             { 
                 data: 'address',
+                title: 'العنوان',
+                className: 'align-middle',
                 render: function(data) {
-                    return data || '-';
-                }
-            },
-            {
-                data: 'type',
-                render: function(data) {
+                    if (!data || typeof data !== 'object' || Object.keys(data).length === 0) {
+                        return '<span class="text-muted"><i class="bi bi-dash-circle"></i> لا يوجد عنوان</span>';
+                    }
+                    
+                    const addressParts = [];
+                    if (data.street) addressParts.push(`<span class="text-dark">شارع ${data.street}</span>`);
+                    if (data.district) addressParts.push(`<span class="text-dark">حي ${data.district}</span>`);
+                    if (data.city) addressParts.push(`<span class="text-dark">مدينة ${data.city}</span>`);
+
+                    if (addressParts.length === 0) {
+                        return '<span class="text-muted"><i class="bi bi-dash-circle"></i> لا يوجد عنوان</span>';
+                    }
+                    
+                    const fullAddress = addressParts.join('<span class="text-muted mx-1">|</span>');
+                    
                     return `
-                        <span class="badge ${data === 'company' ? 'bg-info' : 'bg-primary'}">
-                            ${data === 'company' ? 'شركة' : 'فرد'}
-                        </span>
+                        <div class="address-wrapper position-relative" 
+                             data-bs-toggle="tooltip" 
+                             data-bs-placement="top"
+                             data-bs-html="true"
+                             title="${fullAddress}">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-geo-alt text-primary me-2"></i>
+                                <div class="text-truncate" style="max-width: 200px;">
+                                    ${addressParts[0]}
+                                    ${addressParts.length > 1 ? 
+                                        `<span class="badge bg-light text-muted ms-1">+${addressParts.length - 1}</span>` 
+                                        : ''}
+                                </div>
+                            </div>
+                        </div>
                     `;
                 }
             },
             {
+                data: 'type',
+                title: 'نوع العميل',
+                className: 'align-middle text-center',
+                render: function(data) {
+                    const types = {
+                        company: { class: 'badge-soft-info', text: 'شركة' },
+                        individual: { class: 'badge-soft-primary', text: 'فرد' }
+                    };
+                    const type = types[data] || { class: 'badge-soft-secondary', text: data };
+                    return `<span class="customer-badge ${type.class}">${type.text}</span>`;
+                }
+            },
+            {
                 data: null,
+                title: 'الإجراءات',
+                className: 'align-middle text-center',
+                orderable: false,
                 render: function(data) {
                     return `
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-sm btn-primary" onclick="editCustomer(${data._id})">
+                        <div class="action-buttons d-flex gap-2 justify-content-center">
+                            <button class="btn btn-soft-primary btn-icon" onclick="editCustomer('${data._id}')">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${data._id})">
+                            <button class="btn btn-soft-danger btn-icon" onclick="deleteCustomer('${data._id}')">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </div>
@@ -67,8 +110,13 @@ async function initializeCustomersTable() {
         language: {
             url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/ar.json'
         },
-        order: [[0, 'desc']],
-        responsive: true
+        dom: '<"row"<"col-sm-12 col-md-6"l><"col-sm-12 col-md-6"f>>' +
+             '<"row"<"col-sm-12"tr>>' +
+             '<"row"<"col-sm-12 col-md-5"i><"col-sm-12 col-md-7"p>>',
+        order: [[0, 'asc']],
+        pageLength: 10,
+        responsive: true,
+        autoWidth: false
     });
 }
 

@@ -70,3 +70,28 @@ body {
 .loading {
     animation: pulse 1.5s infinite;
 }
+
+
+/* Add these at the end of the file */
+.nav-tabs .nav-link {
+    color: #4e73df;
+    font-weight: 500;
+}
+
+.nav-tabs .nav-link.active {
+    color: #224abe;
+    font-weight: 600;
+}
+
+.table thead th {
+    background-color: #f8f9fc;
+    border-bottom: 2px solid #e3e6f0;
+}
+
+.table tbody tr:hover {
+    background-color: #f8f9fc;
+}
+
+.badge {
+    padding: 0.5em 1em;
+}

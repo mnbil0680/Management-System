@@ -100,16 +100,120 @@ function getStatusText(status) {
 }
 
 // Initialize the dashboard
+// Add these functions after the existing ones
+
+// Update main customers table
+async function updateCustomersTable() {
+    const customers = await fetchData('/customers');
+    const tbody = document.querySelector('#customersTable tbody');
+    
+    if (!customers) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center">خطأ في تحميل البيانات</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = customers.map(customer => `
+        <tr>
+            <td>${customer.name}</td>
+            <td>${customer.email || '-'}</td>
+            <td>${customer.phone}</td>
+            <td>${customer.address}</td>
+            <td>${new Date(customer.createdAt).toLocaleDateString('ar-SA')}</td>
+        </tr>
+    `).join('');
+}
+
+// Update main technicians table
+async function updateTechniciansTable() {
+    const technicians = await fetchData('/api/technicians');
+    const tbody = document.querySelector('#techniciansTable tbody');
+    
+    if (!technicians) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center">خطأ في تحميل البيانات</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = technicians.map(tech => `
+        <tr>
+            <td>${tech.employeeId}</td>
+            <td>${tech.name}</td>
+            <td>${tech.phone}</td>
+            <td>${tech.specialization.join(', ')}</td>
+            <td>
+                <span class="badge ${tech.isAvailable ? 'bg-success' : 'bg-warning'}">
+                    ${tech.isAvailable ? 'متاح' : 'مشغول'}
+                </span>
+            </td>
+        </tr>
+    `).join('');
+}
+
+// Update main inventory table
+async function updateInventoryTable() {
+    const inventory = await fetchData('/api/inventory');
+    const tbody = document.querySelector('#inventoryTable tbody');
+    
+    if (!inventory) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center">خطأ في تحميل البيانات</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = inventory.map(item => `
+        <tr>
+            <td>${item.itemId}</td>
+            <td>${item.name}</td>
+            <td>${item.category}</td>
+            <td>${item.quantity} ${item.unit || 'قطعة'}</td>
+            <td>${item.price.toFixed(2)} ريال</td>
+        </tr>
+    `).join('');
+}
+
+// Update main orders table
+async function updateOrdersTable() {
+    const orders = await fetchData('/api/orders');
+    const tbody = document.querySelector('#ordersTable tbody');
+    
+    if (!orders) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center">خطأ في تحميل البيانات</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = orders.map(order => `
+        <tr>
+            <td>${order.orderId}</td>
+            <td>${order.customerId ? order.customerId.name : '-'}</td>
+            <td>${order.type === 'maintenance' ? 'صيانة' : 'تركيب'}</td>
+            <td>
+                <span class="badge ${getStatusBadgeClass(order.status)}">
+                    ${getStatusText(order.status)}
+                </span>
+            </td>
+            <td>${order.totalAmount.toFixed(2)} ريال</td>
+            <td>${new Date(order.createdAt).toLocaleDateString('ar-SA')}</td>
+        </tr>
+    `).join('');
+}
+
+// Modify the initDashboard function to include the new tables
 function initDashboard() {
     updateStatistics();
     updateRecentCustomers();
     updateRecentOrders();
+    updateCustomersTable();
+    updateTechniciansTable();
+    updateInventoryTable();
+    updateOrdersTable();
 
     // Refresh data every 30 seconds
     setInterval(() => {
         updateStatistics();
         updateRecentCustomers();
         updateRecentOrders();
+        updateCustomersTable();
+        updateTechniciansTable();
+        updateInventoryTable();
+        updateOrdersTable();
     }, 30000);
 }
 

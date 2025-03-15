@@ -26,9 +26,8 @@ const customerSchema = new mongoose.Schema({
         match: [/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/, 'Please enter a valid email']
     },
     address: {
-        street: String,
-        city: String,
-        district: String
+        type: String,
+        required: true
     },
     type: {
         type: String,

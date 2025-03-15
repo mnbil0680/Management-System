@@ -46,23 +46,6 @@ class Database {
         }
     }
 
-    // Customer CRUD Operations
-    
-
-    // async getCustomers(id = null) {
-    //     try {
-    //         if (id) {
-    //             const customer = await Customer.findById(id);
-    //             return { success: true, data: customer };
-    //         } else {
-    //             const customers = await Customer.find().sort({ date: -1 });
-    //             return { success: true, data: customers };
-    //         }
-    //     } catch (error) {
-    //         return { success: false, error: error.message };
-    //     }
-    // }
-
     async getCustomers(filter = {}, useCache = true) {
         try {
             const cacheKey = `customers:${JSON.stringify(filter)}`;
@@ -108,14 +91,43 @@ class Database {
         }
     }
 
+    //////////////////////////////////////////////////////////////////////////
     // Inventory CRUD Operations
-    async createInventoryItem(itemData) {
+    async addInventoryItem(itemData) {
         try {
-            const item = new Inventory(itemData);
-            return await item.save();
+            // Check if item with same itemId already exists
+            if (itemData.itemId) {
+                const existingItem = await Inventory.findOne({ itemId: itemData.itemId });
+                if (existingItem) {
+                    return { 
+                        success: false, 
+                        error: `Item with ID ${itemData.itemId} already exists` 
+                    };
+                }
+            }
+
+            // Validate required fields
+            if (!itemData.name || !itemData.quantity) {
+                return { success: false, error: 'Name and quantity are required' };
+            }
+
+            // Create new inventory item
+            const inventoryItem = new Inventory(itemData);
+            const savedItem = await inventoryItem.save();
+            
+            // Clear related cache
+            this.cache.del('inventory:all');
+            
+            return { 
+                success: true, 
+                data: savedItem 
+            };
         } catch (error) {
-            console.error('Error creating inventory item:', error);
-            throw error;
+            console.error('Error adding inventory item:', error);
+            return { 
+                success: false, 
+                error: error.message 
+            };
         }
     }
 
@@ -155,170 +167,455 @@ class Database {
         }
     }
 
+    /////////////////////////////////////////////////////////////////////////////
     // Order CRUD Operations
     async createOrder(orderData) {
         try {
+            // Create the order first
             const order = new Order(orderData);
-            return await order.save();
+            const savedOrder = await order.save();
+            
+            // Update inventory quantities one by one
+            for (const item of orderData.items) {
+                const inventory = await Inventory.findById(item.itemId);
+                if (!inventory) {
+                    throw new Error(`Inventory item ${item.itemId} not found`);
+                }
+                
+                if (inventory.quantity < item.quantity) {
+                    throw new Error(`Insufficient quantity for item ${item.itemId}`);
+                }
+
+                inventory.quantity -= item.quantity;
+                await inventory.save();
+            }
+
+            // Clear cache
+            this.cache.del('orders:{}');
+            
+            return { 
+                success: true, 
+                data: savedOrder 
+            };
         } catch (error) {
             console.error('Error creating order:', error);
-            throw error;
+            return { 
+                success: false, 
+                error: error.message 
+            };
         }
     }
 
     async getOrders(filter = {}, useCache = true) {
         try {
-            const cacheKey = `orders:${JSON.stringify(filter)}`;
+            const safeFilter = filter || {};
+            const cacheKey = `orders:${JSON.stringify(safeFilter)}`;
             
             if (useCache) {
                 const cachedData = this.cache.get(cacheKey);
-                if (cachedData) return cachedData;
+                if (cachedData) {
+                    return { 
+                        success: true, 
+                        data: cachedData,
+                        count: cachedData.length,
+                        message: "Orders retrieved from cache"
+                    };
+                }
             }
             
-            const orders = await Order.find(filter).populate('customerId').populate('technician');
-            if (useCache) this.cache.set(cacheKey, orders);
-            return orders;
+            const orders = await Order.find(safeFilter)
+                .populate({
+                    path: 'customerId',
+                    select: 'name email phone'
+                })
+                .populate({
+                    path: 'technician',
+                    select: 'name specialization phone'
+                })
+                .populate({
+                    path: 'items.itemId',
+                    select: 'name category price'
+                })
+                .lean()
+                .exec();
+            
+            if (useCache) {
+                this.cache.set(cacheKey, orders);
+            }
+            
+            return { 
+                success: true, 
+                data: orders,
+                count: orders.length,
+                message: "Orders retrieved successfully"
+            };
         } catch (error) {
             console.error('Error getting orders:', error);
-            throw error;
+            return { 
+                success: false, 
+                error: error.message,
+                message: "Failed to retrieve orders"
+            };
         }
     }
 
     async getOrderById(id) {
         try {
-            return await Order.findById(id).populate('customerId').populate('technician');
+            if (!id) {
+                return { success: false, error: 'Order ID is required' };
+            }
+
+            const cacheKey = `order:${id}`;
+            const cachedData = this.cache.get(cacheKey);
+            if (cachedData) {
+                return { success: true, data: cachedData };
+            }
+
+            const order = await Order.findById(id)
+                .populate('customerId')
+                .populate('technician')
+                .lean()
+                .exec();
+
+            if (!order) {
+                return { success: false, error: 'Order not found' };
+            }
+
+            this.cache.set(cacheKey, order);
+            return { success: true, data: order };
         } catch (error) {
             console.error('Error getting order:', error);
-            throw error;
+            return { success: false, error: error.message };
         }
     }
 
     async updateOrder(id, updateData) {
+        if (!id) {
+            return { success: false, error: 'Order ID is required' };
+        }
+
+        if (!updateData || Object.keys(updateData).length === 0) {
+            return { success: false, error: 'Update data is required' };
+        }
+
         const session = await mongoose.startSession();
         try {
             session.startTransaction();
             
             const order = await Order.findById(id).session(session);
-            if (!order) throw new Error('Order not found');
+            if (!order) {
+                return { success: false, error: 'Order not found' };
+            }
             
-            // Update inventory if items are modified
             if (updateData.items) {
                 for (const item of updateData.items) {
                     const inventory = await Inventory.findById(item.itemId).session(session);
-                    if (!inventory) throw new Error(`Inventory item ${item.itemId} not found`);
+                    if (!inventory) {
+                        throw new Error(`Inventory item ${item.itemId} not found`);
+                    }
                     
                     const oldItem = order.items.find(i => i.itemId.toString() === item.itemId.toString());
                     const quantityDiff = oldItem ? item.quantity - oldItem.quantity : item.quantity;
                     
                     inventory.quantity -= quantityDiff;
-                    if (inventory.quantity < 0) throw new Error(`Insufficient inventory for item ${item.itemId}`);
+                    if (inventory.quantity < 0) {
+                        throw new Error(`Insufficient inventory for item ${item.itemId}`);
+                    }
                     
                     await inventory.save({ session });
                 }
             }
             
-            const updatedOrder = await Order.findByIdAndUpdate(id, updateData, { new: true, session });
+            const updatedOrder = await Order.findByIdAndUpdate(
+                id, 
+                updateData, 
+                { 
+                    new: true, 
+                    runValidators: true,
+                    lean: true,
+                    session 
+                }
+            ).exec();
+
             await session.commitTransaction();
-            return updatedOrder;
+
+            // Clear related caches
+            this.cache.del(`order:${id}`);
+            this.cache.del('orders:{}');
+            
+            return { success: true, data: updatedOrder };
         } catch (error) {
             await session.abortTransaction();
             console.error('Error updating order:', error);
-            throw error;
+            return { success: false, error: error.message };
         } finally {
             session.endSession();
-        }
-        try {
-            return await Order.findByIdAndUpdate(id, updateData, { new: true });
-        } catch (error) {
-            console.error('Error updating order:', error);
-            throw error;
         }
     }
 
     async deleteOrder(id) {
         try {
-            return await Order.findByIdAndDelete(id);
+            if (!id) {
+                return { success: false, error: 'Order ID is required' };
+            }
+
+            const deletedOrder = await Order.findByIdAndDelete(id).lean().exec();
+
+            if (!deletedOrder) {
+                return { success: false, error: 'Order not found' };
+            }
+
+            // Clear related caches
+            this.cache.del(`order:${id}`);
+            this.cache.del('orders:{}');
+
+            return { success: true, data: deletedOrder };
         } catch (error) {
             console.error('Error deleting order:', error);
-            throw error;
+            return { success: false, error: error.message };
+        }
+    }
+    ////////////////////////////////////////////////////////
+
+    async addTechnicianWithTransaction(technicianData) {
+        const session = await mongoose.startSession();
+        try {
+            session.startTransaction();
+            const technician = new Technician(technicianData);
+            const savedTechnician = await technician.save({ session });
+            await session.commitTransaction();
+            return { success: true, data: savedTechnician };
+        } catch (error) {
+            await session.abortTransaction();
+            return { success: false, error: error.message };
+        } finally {
+            session.endSession();
         }
     }
 
-    // Technician CRUD Operations
-    async createTechnician(technicianData) {
+    async addTechnician(technicianData) {
         try {
             const technician = new Technician(technicianData);
-            return await technician.save();
+            const savedTechnician = await technician.save();
+            return { success: true, data: savedTechnician };
         } catch (error) {
-            console.error('Error creating technician:', error);
-            throw error;
+            return { success: false, error: error.message };
         }
     }
 
-    async getTechnicians(filter = {}) {
+    async getTechnicians(filter = {}, useCache = true) {
         try {
-            return await Technician.find(filter);
+            // Handle null/undefined filter
+            const safeFilter = filter || {};
+            
+            // Generate consistent cache key
+            const cacheKey = `technicians:${JSON.stringify(safeFilter)}`;
+            
+            // Check cache first
+            if (useCache) {
+                const cachedData = this.cache.get(cacheKey);
+                if (cachedData) {
+                    return { success: true, data: cachedData };
+                }
+            }
+            
+            // Fetch from database with lean() for better performance
+            const technicians = await Technician.find(safeFilter)
+                .lean()
+                .exec();
+            
+            // Update cache if enabled
+            if (useCache) {
+                this.cache.set(cacheKey, technicians);
+            }
+            
+            return { success: true, data: technicians };
         } catch (error) {
             console.error('Error getting technicians:', error);
-            throw error;
+            return { success: false, error: error.message };
         }
     }
 
     async getTechnicianById(id) {
         try {
-            return await Technician.findById(id);
+            if (!id) {
+                return { success: false, error: 'Technician ID is required' };
+            }
+
+            // Check cache first
+            const cacheKey = `technician:${id}`;
+            const cachedData = this.cache.get(cacheKey);
+            if (cachedData) {
+                return { success: true, data: cachedData };
+            }
+
+            // Fetch from database with lean() for better performance
+            const technician = await Technician.findById(id)
+                .lean()
+                .exec();
+
+            if (!technician) {
+                return { success: false, error: 'Technician not found' };
+            }
+
+            // Cache the result
+            this.cache.set(cacheKey, technician);
+
+            return { success: true, data: technician };
         } catch (error) {
             console.error('Error getting technician:', error);
-            throw error;
+            return { success: false, error: error.message };
         }
     }
 
     async updateTechnician(id, updateData) {
         try {
-            return await Technician.findByIdAndUpdate(id, updateData, { new: true });
+            if (!id) {
+                return { success: false, error: 'Technician ID is required' };
+            }
+
+            if (!updateData || Object.keys(updateData).length === 0) {
+                return { success: false, error: 'Update data is required' };
+            }
+
+            const updatedTechnician = await Technician.findByIdAndUpdate(
+                id,
+                updateData,
+                { 
+                    new: true,
+                    runValidators: true,
+                    lean: true
+                }
+            ).exec();
+
+            if (!updatedTechnician) {
+                return { success: false, error: 'Technician not found' };
+            }
+
+            // Update cache
+            const cacheKey = `technician:${id}`;
+            this.cache.set(cacheKey, updatedTechnician);
+            this.cache.del('technicians:{}'); // Clear list cache
+
+            return { success: true, data: updatedTechnician };
         } catch (error) {
             console.error('Error updating technician:', error);
-            throw error;
+            return { success: false, error: error.message };
         }
     }
 
     async deleteTechnician(id) {
         try {
-            return await Technician.findByIdAndDelete(id);
+            if (!id) {
+                return { success: false, error: 'Technician ID is required' };
+            }
+
+            const deletedTechnician = await Technician.findByIdAndDelete(id).lean().exec();
+
+            if (!deletedTechnician) {
+                return { success: false, error: 'Technician not found' };
+            }
+
+            // Clear related caches
+            this.cache.del(`technician:${id}`);
+            this.cache.del('technicians:{}');
+
+            return { success: true, data: deletedTechnician };
         } catch (error) {
             console.error('Error deleting technician:', error);
-            throw error;
+            return { success: false, error: error.message };
         }
     }
+
+    ///////////////////////////////////////////////////////////////
 
     // Bulk Operations
     async bulkCreateCustomers(customersData) {
         try {
-            return await Customer.insertMany(customersData);
+            if (!Array.isArray(customersData) || customersData.length === 0) {
+                return { success: false, error: 'Valid customers data array is required' };
+            }
+
+            // Validate required fields for each customer
+            const invalidCustomers = customersData.filter(customer => 
+                !customer.name || !customer.email || !customer.phone
+            );
+            
+            if (invalidCustomers.length > 0) {
+                return { 
+                    success: false, 
+                    error: 'All customers must have name, email, and phone' 
+                };
+            }
+
+            const savedCustomers = await Customer.insertMany(customersData, { 
+                lean: true,
+                ordered: false // Continue inserting even if some documents fail
+            });
+
+            // Clear related cache
+            this.cache.del('customers:{}');
+            
+            return { 
+                success: true, 
+                data: savedCustomers,
+                count: savedCustomers.length 
+            };
         } catch (error) {
             console.error('Error bulk creating customers:', error);
-            throw error;
+            return { success: false, error: error.message };
         }
     }
 
     async bulkUpdateInventory(updates) {
+        if (!Array.isArray(updates) || updates.length === 0) {
+            return { success: false, error: 'Valid updates array is required' };
+        }
+
         const session = await mongoose.startSession();
         try {
             session.startTransaction();
             
+            // Validate all updates first
+            for (const update of updates) {
+                if (!update.id || !update.data) {
+                    throw new Error('Each update must have id and data');
+                }
+                
+                const inventory = await Inventory.findById(update.id).session(session);
+                if (!inventory) {
+                    throw new Error(`Inventory item ${update.id} not found`);
+                }
+            }
+            
             const operations = updates.map(update => ({
                 updateOne: {
                     filter: { _id: update.id },
-                    update: { $set: update.data }
+                    update: { $set: update.data },
+                    upsert: false
                 }
             }));
             
-            await Inventory.bulkWrite(operations, { session });
+            const result = await Inventory.bulkWrite(operations, { 
+                session,
+                ordered: true // Stop on first error
+            });
+            
             await session.commitTransaction();
+
+            // Clear related cache
+            this.cache.del('inventory:all');
+            
+            return { 
+                success: true, 
+                data: result,
+                modifiedCount: result.modifiedCount,
+                matchedCount: result.matchedCount
+            };
         } catch (error) {
             await session.abortTransaction();
             console.error('Error bulk updating inventory:', error);
-            throw error;
+            return { success: false, error: error.message };
         } finally {
             session.endSession();
         }

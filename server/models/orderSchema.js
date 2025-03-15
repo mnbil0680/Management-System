@@ -14,7 +14,7 @@ const orderSchema = new mongoose.Schema({
     },
     type: {
         type: String,
-        enum: ['maintenance', 'installation'],
+        enum: ['maintenance', 'installation', 'repair'],
         required: true
     },
     status: {
@@ -32,12 +32,25 @@ const orderSchema = new mongoose.Schema({
     items: [{
         itemId: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: 'Inventory'
+            ref: 'Inventory',
+            required: true
         },
-        quantity: Number,
-        price: Number
+        quantity: {
+            type: Number,
+            required: true,
+            min: 1
+        },
+        price: {
+            type: Number,
+            required: true,
+            min: 0
+        }
     }],
-    totalAmount: Number,
+    totalAmount: {
+        type: Number,
+        required: true,
+        min: 0
+    },
     paymentStatus: {
         type: String,
         enum: ['pending', 'partial', 'completed'],
@@ -45,8 +58,16 @@ const orderSchema = new mongoose.Schema({
     },
     notes: String
 }, {
-    timestamps: true
+    timestamps: true,
+    strict: true
 });
+
+// Add index for better query performance
+orderSchema.index({ orderId: 1 }, { unique: true });
+orderSchema.index({ customerId: 1 });
+orderSchema.index({ status: 1 });
+orderSchema.index({ paymentStatus: 1 });
+orderSchema.index({ createdAt: 1 });
 
 const Order = mongoose.model('Order', orderSchema);
 
