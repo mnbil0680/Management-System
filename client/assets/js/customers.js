@@ -34,17 +34,20 @@ const customerManagement = {
         this.customersTable = $('#customersTable').DataTable({
             data: customers,
             columns: [
-                { data: '_id' },
+                { data: 'customerId' },
                 { data: 'name' },
                 { 
                     data: 'phone',
-                    render: data => data ? `+966${data}` : '-'
+                    render: data => data ? data : '-'
                 },
                 { 
                     data: 'email',
                     render: data => data || '-'
                 },
-                { data: 'address' },
+                { 
+                    data: 'address',
+                    render: data => data ? `${data.street || ''}, ${data.city || ''}, ${data.district || ''}`.replace(/(^[, ]+)|([, ]+$)/g, '') : '-'
+                },
                 { 
                     data: 'type',
                     render: data => `<span class="badge bg-${data === 'company' ? 'info' : 'primary'}">${data === 'company' ? 'شركة' : 'فرد'}</span>`
