@@ -107,58 +107,67 @@ const customerManagement = {
 
     // Setup event listeners
     initEventListeners: function() {
-        // Add Customer Form Submit
-        $('#saveCustomerBtn').on('click', () => this.handleAddCustomer());
-
-        // Edit Customer Button Click
-        $('#customersTable').on('click', '.edit-customer', (e) => {
+        // Add customer form submission
+        document.getElementById('saveCustomerBtn').addEventListener('click', async (e) => {
             e.preventDefault();
-            const row = $(e.currentTarget).closest('tr');
-            const data = this.customersTable.row(row).data();
-            if (data) {
-                $('#editCustomerId').val(data[0]);
-                $('#editCustomerName').val(data[1]);
-                $('#editCustomerPhone').val(data[2].replace('+966', ''));
-                $('#editCustomerEmail').val(data[3] === '-' ? '' : data[3]);
-                $('#editCustomerAddress').val(data[4]);
-                $('#editCustomerType').val($(data[5]).text()).trigger('change');
-                $('#editCustomerModal').modal('show');
+            
+            const form = document.getElementById('addCustomerForm');
+            if (!form.checkValidity()) {
+                form.classList.add('was-validated');
+                return;
+            }
+
+            const formData = {
+                name: document.getElementById('customerName').value,
+                phone: '966' + document.getElementById('customerPhone').value.replace(/^0+/, ''),
+                email: document.getElementById('customerEmail').value,
+                address: document.getElementById('customerAddress').value,
+                type: document.getElementById('customerType').value,
+                notes: document.getElementById('customerNotes').value
+            };
+
+            if (formData.type === 'company') {
+                formData.companyRegNumber = document.getElementById('companyRegNumber').value;
+            }
+
+            try {
+                const response = await fetch(`${this.apiBaseUrl}/api/customers`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to add customer');
+                }
+
+                const result = await response.json();
+                
+                // Close modal and reset form
+                const modal = bootstrap.Modal.getInstance(document.getElementById('addCustomerModal'));
+                modal.hide();
+                form.reset();
+                form.classList.remove('was-validated');
+
+                // Show success message
+                utils.showToast('تم إضافة العميل بنجاح', 'success');
+                
+                // Refresh the customers table
+                this.loadCustomers();
+                
+            } catch (error) {
+                console.error('Error:', error);
+                utils.showToast('حدث خطأ أثناء إضافة العميل', 'error');
             }
         });
 
-        // Delete Customer Button Click
-        $('#customersTable').on('click', '.delete-customer', (e) => {
-            e.preventDefault();
-            const row = $(e.currentTarget).closest('tr');
-            const data = this.customersTable.row(row).data();
-            if (data) {
-                $('#deleteCustomerId').val(data[0]);
-                $('#deleteCustomerName').text(data[1]);
-                $('#deleteCustomerModal').modal('show');
-            }
+        // Show/hide company registration field
+        document.getElementById('customerType').addEventListener('change', (e) => {
+            const companyField = document.querySelector('.company-field');
+            companyField.classList.toggle('d-none', e.target.value !== 'company');
         });
-
-        // View Customer Details Button Click
-        $('#customersTable').on('click', '.view-customer', (e) => {
-            e.preventDefault();
-            const row = $(e.currentTarget).closest('tr');
-            const data = this.customersTable.row(row).data();
-            if (data) {
-                $('#viewCustomerId').text(data[0]);
-                $('#viewCustomerName').text(data[1]);
-                $('#viewCustomerPhone').text(data[2]);
-                $('#viewCustomerEmail').text(data[3]);
-                $('#viewCustomerAddress').text(data[4]);
-                $('#viewCustomerType').html(data[5]);
-                $('#viewCustomerModal').modal('show');
-            }
-        });
-
-        // Update Customer Button Click
-        $('#updateCustomerBtn').on('click', () => this.handleEditCustomerSubmit());
-
-        // Confirm Delete Button Click
-        $('#confirmDeleteBtn').on('click', () => this.handleDeleteCustomerConfirm());
     },
 
     // Toggle company registration field based on customer type
