@@ -1,11 +1,52 @@
-const API_BASE_URL = 'http://localhost:3000';
+import { fetchWithErrorHandling, formatDate, formatPhoneNumber } from './utils.js';
 
 let customersTable;
+const CACHE_KEY = 'customers_data';
+const CACHE_DURATION = 300000; // 5 minutes
+
+// Cache management
+function getCachedData() {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (!cached) return null;
+    
+    const { data, timestamp } = JSON.parse(cached);
+    if (Date.now() - timestamp > CACHE_DURATION) {
+        localStorage.removeItem(CACHE_KEY);
+        return null;
+    }
+    return data;
+}
+
+function setCachedData(data) {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+        data,
+        timestamp: Date.now()
+    }));
+}
 
 // Initialize DataTable
-async function initializeCustomersTable() {
-    const customers = await fetchData('/customers');
-    if (!customers) return;
+async function initializeCustomersTable(forceRefresh = false) {
+    // Check cache first if not forcing refresh
+    if (!forceRefresh) {
+        const cachedData = getCachedData();
+        if (cachedData) {
+            initializeTable(cachedData);
+            return;
+        }
+    }
+
+    const result = await fetchWithErrorHandling('/customers');
+    if (!result.success) return;
+
+    const customers = result.data;
+    setCachedData(customers);
+    initializeTable(customers);
+}
+
+function initializeTable(customers) {
+    if (customersTable) {
+        customersTable.destroy();
+    }
 
     customersTable = new DataTable('#customersTable', {
         data: customers,
